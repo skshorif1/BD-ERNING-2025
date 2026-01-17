@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EarnBD - Investment & Task</title>
+    <style>
+        :root { --primary: #2ecc71; --dark: #2c3e50; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f4f4f4; }
+        .container { max-width: 400px; margin: auto; background: white; min-height: 100vh; position: relative; }
+        header { background: var(--primary); color: white; padding: 20px; text-align: center; }
+        .card { border-radius: 10px; padding: 15px; margin: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); background: #fff; }
+        .btn { background: var(--primary); color: white; border: none; padding: 10px; width: 100%; border-radius: 5px; cursor: pointer; margin-top: 5px; }
+        input { width: 92%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 5px; }
+        .hidden { display: none; }
+        .nav { position: fixed; bottom: 0; width: 400px; background: #fff; display: flex; border-top: 1px solid #ddd; }
+        .nav button { flex: 1; padding: 15px; border: none; background: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="authPage">
+        <header><h2>EarnBD Login</h2></header>
+        <div class="card">
+            <input type="text" id="username" placeholder="ব্যবহারকারীর নাম">
+            <input type="password" id="password" placeholder="পাসওয়ার্ড">
+            <button class="btn" onclick="login()">লগইন করুন</button>
+            <p onclick="toggleAuth()" style="text-align:center; font-size: 12px; cursor: pointer;">অ্যাকাউন্ট নেই? সাইনআপ করুন</p>
+        </div>
+    </div>
+
+    <div id="dashboardPage" class="hidden">
+        <header>
+            <h3 id="userDisplay">হ্যালো!</h3>
+            <h2>ব্যালেন্স: <span id="balance">0</span> টাকা</h2>
+        </header>
+        
+        <div class="card">
+            <h3>আজকের টাস্ক</h3>
+            <p>একটি ভিডিও বিজ্ঞাপন দেখুন (১০ টাকা)</p>
+            <button class="btn" onclick="completeTask()">টাস্ক সম্পন্ন করুন</button>
+        </div>
+
+        <div class="card">
+            <h3>ডিপোজিট (অটো পেমেন্ট)</h3>
+            <p>বিকাশ/নগদ/রকেট: <b>01825801918</b></p>
+            <input type="number" id="depAmount" placeholder="টাকার পরিমাণ">
+            <input type="text" id="trxid" placeholder="TrxID (ট্রানজেকশন আইডি)">
+            <button class="btn" style="background: orange;" onclick="requestDeposit()">টাকা জমা দিন</button>
+        </div>
+        <br><br>
+    </div>
+
+    <div id="adminPage" class="hidden">
+        <header><h2>Admin Control</h2></header>
+        <div class="card">
+            <h3>পেন্ডিং ডিপোজিট</h3>
+            <div id="depositRequests">কোন রিকোয়েস্ট নেই</div>
+        </div>
+        <button class="btn" style="background: red;" onclick="showPage('dashboardPage')">ড্যাশবোর্ডে ফিরুন</button>
+    </div>
+
+    <div id="mainNav" class="nav hidden">
+        <button onclick="showPage('dashboardPage')">হোম</button>
+        <button onclick="showPage('adminPage')">অ্যাডমিন</button>
+        <button onclick="logout()">লগআউট</button>
+    </div>
+</div>
+
+<script>
+    let currentUser = null;
+
+    // ১. লগইন ফাংশন
+    function login() {
+        let user = document.getElementById('username').value;
+        if(user) {
+            currentUser = user;
+            document.getElementById('userDisplay').innerText = "হ্যালো, " + user;
+            showPage('dashboardPage');
+            document.getElementById('mainNav').classList.remove('hidden');
+            loadData();
+        }
+    }
+
+    // ২. পেজ পরিবর্তন
+    function showPage(pageId) {
+        document.getElementById('authPage').classList.add('hidden');
+        document.getElementById('dashboardPage').classList.add('hidden');
+        document.getElementById('adminPage').classList.add('hidden');
+        document.getElementById(pageId).classList.remove('hidden');
+    }
+
+    // ৩. টাস্ক কমপ্লিট
+    function completeTask() {
+        let bal = parseInt(localStorage.getItem(currentUser + '_bal')) || 0;
+        bal += 10;
+        localStorage.setItem(currentUser + '_bal', bal);
+        document.getElementById('balance').innerText = bal;
+        alert("টাস্ক সফল! ১০ টাকা যোগ হয়েছে।");
+    }
+
+    // ৪. ডিপোজিট রিকোয়েস্ট (আপনার নাম্বারে)
+    function requestDeposit() {
+        let amount = document.getElementById('depAmount').value;
+        let trx = document.getElementById('trxid').value;
+        if(amount && trx) {
+            let reqs = JSON.parse(localStorage.getItem('admin_reqs')) || [];
+            reqs.push({user: currentUser, amount: amount, trx: trx});
+            localStorage.setItem('admin_reqs', JSON.stringify(reqs));
+            alert("রিকোয়েস্ট পাঠানো হয়েছে! অ্যাডমিন চেক করে টাকা অ্যাড করে দিবে।");
+            renderAdmin();
+        }
+    }
+
+    // ৫. অ্যাডমিন প্যানেলে রিকোয়েস্ট দেখানো
+    function renderAdmin() {
+        let reqs = JSON.parse(localStorage.getItem('admin_reqs')) || [];
+        let html = "";
+        reqs.forEach((r, index) => {
+            html += `<div style="border-bottom:1px solid #ddd; padding:5px;">
+                ইউজার: ${r.user} <br> পরিমাণ: ${r.amount} টাকা <br> TrxID: ${r.trx} <br>
+                <button onclick="approve(${index})">Approve</button>
+            </div>`;
+        });
+        document.getElementById('depositRequests').innerHTML = html || "কোন রিকোয়েস্ট নেই";
+    }
+
+    function approve(index) {
+        let reqs = JSON.parse(localStorage.getItem('admin_reqs'));
+        let r = reqs[index];
+        let bal = parseInt(localStorage.getItem(r.user + '_bal')) || 0;
+        bal += parseInt(r.amount);
+        localStorage.setItem(r.user + '_bal', bal);
+        reqs.splice(index, 1);
+        localStorage.setItem('admin_reqs', JSON.stringify(reqs));
+        renderAdmin();
+        alert("টাকা অ্যাপ্রুভ করা হয়েছে!");
+        loadData();
+    }
+
+    function loadData() {
+        if(currentUser) {
+            document.getElementById('balance').innerText = localStorage.getItem(currentUser + '_bal') || 0;
+        }
+    }
+
+    function logout() { location.reload(); }
+
+    window.onload = renderAdmin;
+</script>
+
+</body>
+</html>
